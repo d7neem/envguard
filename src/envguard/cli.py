@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -40,6 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Treat empty values as errors (exit code 1)",
     )
     parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        help="Output audit results as JSON",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -62,6 +69,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
+    has_failure = result.has_errors or (args.strict and bool(result.empty_keys))
+
+    if args.json_output:
+        payload = {
+            "ok": not has_failure,
+            "missing_keys": result.missing_keys,
+            "duplicate_keys": result.duplicate_keys,
+            "empty_keys": result.empty_keys,
+            "placeholder_keys": result.placeholder_keys,
+            "extra_keys": result.extra_keys,
+        }
+        print(json.dumps(payload, indent=2))
+        return 1 if has_failure else 0
+
     if result.missing_keys:
         print("Missing keys (present in example, missing in .env):")
         for key in result.missing_keys:
@@ -77,17 +98,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         for key in result.empty_keys:
             print(f"  - {key}")
 
+    if result.placeholder_keys:
+        print("Placeholder values (update before deploying):")
+        for key in result.placeholder_keys:
+            print(f"  - {key}")
+
     if result.extra_keys:
         print("Extra keys (not in example):")
         for key in result.extra_keys:
             print(f"  - {key}")
 
-    has_failure = result.has_errors or (args.strict and bool(result.empty_keys))
     if not any(
         [
             result.missing_keys,
             result.duplicate_keys,
             result.empty_keys,
+            result.placeholder_keys,
             result.extra_keys,
         ]
     ):

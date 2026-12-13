@@ -18,6 +18,7 @@ class AuditResult:
     extra_keys: List[str] = field(default_factory=list)
     empty_keys: List[str] = field(default_factory=list)
     duplicate_keys: List[str] = field(default_factory=list)
+    placeholder_keys: List[str] = field(default_factory=list)
 
     @property
     def has_errors(self) -> bool:
@@ -55,6 +56,9 @@ def parse_env_file(path: Path) -> tuple[Dict[str, str], List[str]]:
     return values, duplicates
 
 
+PLACEHOLDER_VALUES = {"changeme", "todo", "your_api_key_here", "replace_me"}
+
+
 def audit_env(
     env_path: Path,
     example_path: Optional[Path] = None,
@@ -66,6 +70,8 @@ def audit_env(
     for key, value in sorted(env_vars.items()):
         if value == "":
             result.empty_keys.append(key)
+        elif value.strip().lower() in PLACEHOLDER_VALUES:
+            result.placeholder_keys.append(key)
 
     if example_path is not None:
         example_vars, _ = parse_env_file(example_path)

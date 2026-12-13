@@ -46,6 +46,17 @@ class TestEnvGuard(unittest.TestCase):
             code = main(["--env", str(env_path), "--example", str(example_path)])
             self.assertEqual(code, 0)
 
+    def test_placeholder_detection_and_json_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text("API_KEY=changeme\n", encoding="utf-8")
+
+            result = audit_env(env_path)
+            self.assertEqual(result.placeholder_keys, ["API_KEY"])
+
+            code = main(["--env", str(env_path), "--no-example", "--json"])
+            self.assertEqual(code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
